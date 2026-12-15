@@ -290,3 +290,72 @@ def test_get_vaccinations_does_not_change_database(client, test_engine):
         ]
 
     assert data_after == data_before
+
+def test_get_pet(client):
+    response = client.get("/pets/1")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": 1,
+        "name": "Барсик",
+        "species": "Кошка",
+    }
+
+
+def test_get_missing_pet(client):
+    response = client.get("/pets/999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Pet not found"
+
+
+def test_get_pet_with_invalid_id(client):
+    response = client.get("/pets/invalid")
+
+    assert response.status_code == 422
+
+
+def test_get_pet_does_not_change_database(client, test_engine):
+    with Session(test_engine) as session:
+        pet_before = session.get(Pet, 1)
+
+        data_before = (
+            pet_before.id,
+            pet_before.name,
+            pet_before.species,
+        )
+
+    response = client.get("/pets/1")
+
+    assert response.status_code == 200
+
+    with Session(test_engine) as session:
+        pet_after = session.get(Pet, 1)
+
+        data_after = (
+            pet_after.id,
+            pet_after.name,
+            pet_after.species,
+        )
+
+    assert data_after == data_before
+
+
+def test_get_pet_returns_correct_data_for_requested_pet(
+    client,
+    test_engine,
+):
+    with Session(test_engine) as session:
+        second_pet = Pet(name="Мурка", species="Кошка")
+        session.add(second_pet)
+        session.commit()
+        second_pet_id = second_pet.id
+
+    response = client.get(f"/pets/{second_pet_id}")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": second_pet_id,
+        "name": "Мурка",
+        "species": "Кошка",
+    }
