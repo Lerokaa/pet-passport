@@ -79,11 +79,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
 ```
 
-После запуска API доступно по адресу:
-
-`http://127.0.0.1:8000`
-
-Интерактивная документация Swagger UI:
+После запуска API доступно по адресу bнтерактивная документация Swagger UI:
 
 `http://127.0.0.1:8000/docs`
 
