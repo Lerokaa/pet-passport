@@ -137,3 +137,156 @@ def test_missing_required_field_is_rejected(client, test_engine):
 
     assert response.status_code == 422
     assert get_vaccination_count(test_engine) == 0
+
+def test_get_pet_vaccinations(client, test_engine):
+    today = date.today()
+
+    records = [
+        VaccinationRecord(
+            pet_id=1,
+            veterinarian_name="Иванов И.И.",
+            vaccine_name="Мультикан-8",
+            vaccination_date=today - timedelta(days=10),
+            batch_number="ABC123",
+            expiry_date=today + timedelta(days=365),
+        ),
+        VaccinationRecord(
+            pet_id=1,
+            veterinarian_name="Петров П.П.",
+            vaccine_name="Рабизин",
+            vaccination_date=today - timedelta(days=5),
+            batch_number="DEF456",
+            expiry_date=today + timedelta(days=180),
+        ),
+    ]
+
+    with Session(test_engine) as session:
+        session.add_all(records)
+        session.commit()
+
+    response = client.get("/pets/1/vaccinations")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert len(data) == 2
+    assert {record["vaccine_name"] for record in data} == {
+        "Мультикан-8",
+        "Рабизин",
+    }
+    assert all(record["pet_id"] == 1 for record in data)
+
+def test_get_vaccinations_for_pet_without_records(client):
+    response = client.get("/pets/1/vaccinations")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_get_vaccinations_for_missing_pet(client):
+    response = client.get("/pets/999/vaccinations")
+
+    assert response.status_code == 404
+
+
+def test_get_vaccinations_returns_only_records_of_requested_pet(
+    client,
+    test_engine,
+):
+    today = date.today()
+
+    with Session(test_engine) as session:
+        second_pet = Pet(name="Мурка", species="Кошка")
+        session.add(second_pet)
+        session.commit()
+
+        session.add_all([
+            VaccinationRecord(
+                pet_id=1,
+                veterinarian_name="Иванов И.И.",
+                vaccine_name="Мультикан-8",
+                vaccination_date=today - timedelta(days=10),
+                batch_number="ABC123",
+                expiry_date=today + timedelta(days=365),
+            ),
+            VaccinationRecord(
+                pet_id=second_pet.id,
+                veterinarian_name="Петров П.П.",
+                vaccine_name="Рабизин",
+                vaccination_date=today - timedelta(days=5),
+                batch_number="DEF456",
+                expiry_date=today + timedelta(days=180),
+            ),
+        ])
+        second_pet_id = second_pet.id
+        session.commit()
+
+    response = client.get(f"/pets/{second_pet_id}/vaccinations")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert len(data) == 1
+    assert data[0]["pet_id"] == second_pet_id
+    assert data[0]["vaccine_name"] == "Рабизин"
+
+
+def test_get_vaccinations_does_not_change_database(client, test_engine):
+    today = date.today()
+
+    with Session(test_engine) as session:
+        session.add(
+            VaccinationRecord(
+                pet_id=1,
+                veterinarian_name="Иванов И.И.",
+                vaccine_name="Мультикан-8",
+                vaccination_date=today - timedelta(days=10),
+                batch_number="ABC123",
+                expiry_date=today + timedelta(days=365),
+            )
+        )
+        session.commit()
+
+    with Session(test_engine) as session:
+        records_before = session.scalars(
+            select(VaccinationRecord)
+        ).all()
+
+        data_before = [
+            (
+                record.id,
+                record.pet_id,
+                record.veterinarian_name,
+                record.vaccine_name,
+                record.vaccination_date,
+                record.batch_number,
+                record.expiry_date,
+            )
+            for record in records_before
+        ]
+
+    response = client.get("/pets/1/vaccinations")
+
+    assert response.status_code == 200
+
+    with Session(test_engine) as session:
+        records_after = session.scalars(
+            select(VaccinationRecord)
+        ).all()
+
+        data_after = [
+            (
+                record.id,
+                record.pet_id,
+                record.veterinarian_name,
+                record.vaccine_name,
+                record.vaccination_date,
+                record.batch_number,
+                record.expiry_date,
+            )
+            for record in records_after
+        ]
+
+    assert data_after == data_before

@@ -1,9 +1,9 @@
-
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app.database import create_tables
+from app.routers.pets import router as pets_router
 from app.routers.vaccinations import router as vaccinations_router
 
 
@@ -22,3 +22,4 @@ app = FastAPI(
 
 
 app.include_router(vaccinations_router)
+app.include_router(pets_router)
