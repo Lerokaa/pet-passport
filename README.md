@@ -54,7 +54,7 @@ pet-passport/
 ### 1. Клонирование репозитория
 
 ```bash
-git clone <ссылка-на-репозиторий>
+git clone https://github.com/Lerokaa/pet-passport.git
 cd pet-passport
 ```
 
