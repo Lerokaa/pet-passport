@@ -23,3 +23,10 @@ class VaccinationResponse(BaseModel):
     vaccination_date: date
     batch_number: str
     expiry_date: date
+
+class PetResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    species: str
